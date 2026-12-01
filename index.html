@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CDS568 | U.S. Combustion Emissions Explorer</title>
+<style>
+  :root {
+    --dark: #183742;
+    --teal: #087e81;
+    --ochre: #ad6327;
+    --gray: #526972;
+    --line: #d9e4e4;
+    --bg: #f4f8f8;
+    --soft: #f7fafa;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--dark);
+    font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .app-shell { max-width: 1560px; margin: 0 auto; padding: 0 20px 32px; }
+
+  /* ---------- header ---------- */
+  .topbar {
+    display: flex; flex-wrap: wrap; justify-content: space-between;
+    align-items: center; gap: 12px 24px;
+    margin: 0 -20px 18px; padding: 20px 26px;
+    background: var(--dark); color: #fff;
+  }
+  .topbar h1 { margin: 0; font-size: 21px; font-weight: 650; letter-spacing: .2px; }
+  .topbar p { margin: 5px 0 0; font-size: 12px; color: #cfe2e2; }
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tag {
+    display: inline-block; padding: 5px 10px; border-radius: 14px;
+    background: rgba(255,255,255,.15); font-size: 11px; white-space: nowrap;
+  }
+  .tag.ghost { background: rgba(255,255,255,.08); color: #dceaea; }
+
+  /* ---------- controls ---------- */
+  .controls {
+    display: flex; flex-wrap: wrap; align-items: flex-end;
+    gap: 16px 22px;
+    background: #fff; border: 1px solid var(--line); border-radius: 10px;
+    padding: 16px 20px 12px;
+    box-shadow: 0 1px 4px rgba(24,55,66,.05);
+  }
+  .control { position: relative; flex: 1 1 230px; min-width: 210px; padding-bottom: 4px; }
+  .control-year { flex: 2 1 330px; }
+  .control-state { flex: 1.4 1 260px; }
+  .control-topn { flex: 1 1 210px; }
+  .control > label, .field-label {
+    display: block; font-size: 11px; font-weight: 650; color: var(--gray);
+    text-transform: uppercase; letter-spacing: .5px; margin-bottom: 6px;
+  }
+  input[type="range"] { width: 100%; accent-color: var(--teal); margin: 0; }
+  .marks {
+    display: flex; justify-content: space-between; gap: 2px;
+    font-size: 10px; color: #7a8f94; margin-top: 2px;
+  }
+  .marks span { white-space: nowrap; }
+  .value-chip {
+    display: inline-block; margin-left: 8px; padding: 1px 7px;
+    border-radius: 10px; background: #e8f1f0; color: var(--teal);
+    font-weight: 700; letter-spacing: 0;
+  }
+  .select-trigger {
+    width: 100%; min-height: 34px; padding: 6px 10px;
+    border: 1px solid #b9c9ca; border-radius: 6px; background: #fff;
+    color: var(--dark); text-align: left; cursor: pointer;
+    font-family: inherit; font-size: 13px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  .select-trigger:hover { border-color: var(--teal); }
+  .select-trigger .caret { color: var(--gray); font-size: 11px; }
+  .select-menu {
+    position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 60;
+    background: #fff; border: 1px solid var(--line); border-radius: 8px;
+    box-shadow: 0 10px 28px rgba(24,55,66,.18); overflow: hidden;
+  }
+  .select-menu[hidden] { display: none; }
+  .select-actions {
+    display: flex; gap: 8px; padding: 8px 10px;
+    border-bottom: 1px solid #edf2f2;
+  }
+  .select-actions button {
+    border: 0; background: #eef4f3; color: var(--dark); border-radius: 5px;
+    padding: 4px 8px; font-size: 11px; cursor: pointer;
+  }
+  .select-actions button:hover { background: #dfeceb; }
+  .select-options { max-height: 230px; overflow-y: auto; padding: 6px 0; }
+  .select-options label {
+    display: flex; align-items: center; gap: 8px;
+    padding: 4px 12px; font-size: 12px; cursor: pointer;
+  }
+  .select-options label:hover { background: #f2f7f6; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .btn {
+    height: 34px; padding: 0 15px; border: 0; border-radius: 6px;
+    background: var(--teal); color: #fff; font-size: 12px; font-weight: 600;
+    cursor: pointer; white-space: nowrap; font-family: inherit;
+  }
+  .btn:hover { background: #06696b; }
+  .btn.ghost { background: #eef4f3; color: var(--dark); border: 1px solid var(--line); }
+  .btn.ghost:hover { background: #e2eeec; }
+
+  /* ---------- KPI ---------- */
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+    gap: 14px; margin: 16px 0;
+  }
+  .kpi-card {
+    background: #fff; border: 1px solid var(--line); border-radius: 10px;
+    padding: 14px 18px 12px; min-height: 104px;
+    box-shadow: 0 1px 4px rgba(24,55,66,.05); min-width: 0;
+  }
+  .kpi-label { font-size: 11px; font-weight: 650; color: var(--gray); letter-spacing: .3px; }
+  .kpi-value { font-size: 29px; font-weight: 700; line-height: 1.25; margin-top: 5px; }
+  .kpi-sub { font-size: 11px; color: #7a8f94; margin-top: 2px; }
+
+  /* ---------- panels ---------- */
+  .panels { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+  .panel {
+    grid-column: span 6; min-width: 0;
+    background: #fff; border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px 14px 10px; box-shadow: 0 1px 4px rgba(24,55,66,.05);
+  }
+  .span-7 { grid-column: span 7; }
+  .span-5 { grid-column: span 5; }
+  .span-4 { grid-column: span 4; }
+  .span-3 { grid-column: span 3; }
+  .panel-head {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
+    min-height: 24px; border-bottom: 1px solid #edf2f2;
+    padding-bottom: 7px; margin-bottom: 6px;
+  }
+  .panel-head h2 { margin: 0; font-size: 14px; font-weight: 650; }
+  .panel-head span { font-size: 11px; color: #7a8f94; }
+  .chart { width: 100%; min-height: 290px; }
+  .chart-caption { font-size: 11px; color: var(--gray); margin: 6px 2px 2px; min-height: 16px; }
+  .insight { font-size: 13px; line-height: 1.65; }
+  .insight h3 { margin: 2px 0 8px; font-size: 14px; color: var(--teal); }
+  .insight ul { padding-left: 18px; margin: 0 0 6px; }
+  .insight li { margin-bottom: 4px; }
+  .insight blockquote {
+    margin: 10px 0 0; padding: 9px 12px; border-left: 3px solid var(--ochre);
+    background: #fbf7f2; color: #6c5a4a; font-size: 11px; border-radius: 0 5px 5px 0;
+  }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { padding: 7px 9px; text-align: left; border-bottom: 1px solid #edf2f2; white-space: nowrap; }
+  th {
+    background: #e8f1f0; font-weight: 650; cursor: pointer;
+    position: sticky; top: 0; z-index: 1;
+  }
+  th:hover { background: #dcebea; }
+  th.num, td.num { text-align: right; }
+  tbody tr:nth-child(odd) { background: #f7fafa; }
+  td.facility { max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
+  .empty { color: #7a8f94; font-style: italic; }
+  .footer { margin-top: 18px; font-size: 11px; color: #7a8f94; line-height: 1.7; }
+  .error-banner {
+    margin: 16px 0; padding: 14px 18px; border: 1px solid #e3b6b6;
+    background: #fff5f5; color: #8a2d2d; border-radius: 8px;
+  }
+
+  @media (max-width: 1200px) {
+    .panel, .span-7, .span-5, .span-4, .span-3 { grid-column: span 12; }
+    .chart { min-height: 270px; }
+  }
+  @media (max-width: 700px) {
+    .app-shell { padding: 0 12px 24px; }
+    .topbar { margin: 0 -12px 14px; padding: 16px 14px; }
+    .control { flex: 1 1 100%; min-width: 100%; }
+    .kpi-grid { grid-template-columns: 1fr; }
+    .actions { width: 100%; }
+    .actions .btn { flex: 1 1 auto; }
+  }
+</style>
+</head>
+<body>
+<div class="app-shell" id="app">
+  <header class="topbar">
+    <div>
+      <h1>U.S. Combustion Emissions | Review Priority Dashboard</h1>
+      <p>U.S. EPA GHGRP (2011-2023) &middot; Rank facilities and units for emission-record review &middot; Offline interactive edition</p>
+    </div>
+    <div class="tags">
+      <span class="tag">Cleaned unit-level data</span>
+      <span class="tag ghost">268,484 unit records</span>
+      <span class="tag ghost">No Python required</span>
+    </div>
+  </header>
+
+  <div class="controls" aria-label="Dashboard controls">
+    <div class="control control-year">
+      <label for="yearRange">Reporting year <span class="value-chip" id="yearValue">2023</span></label>
+      <input type="range" id="yearRange" min="2011" max="2023" step="1" value="2023">
+      <div class="marks" id="yearMarks"></div>
+    </div>
+    <div class="control control-state">
+      <span class="field-label">State / territory (multi-select)</span>
+      <button type="button" class="select-trigger" id="stateTrigger" aria-expanded="false">
+        <span id="stateLabel">All states and territories</span><span class="caret">&#9662;</span>
+      </button>
+      <div class="select-menu" id="stateMenu" hidden>
+        <div class="select-actions">
+          <button type="button" id="selectAll">Select all</button>
+          <button type="button" id="clearStates">Clear</button>
+        </div>
+        <div class="select-options" id="stateOptions"></div>
+      </div>
+    </div>
+    <div class="control control-topn">
+      <label for="topnRange">Facilities shown (Top N) <span class="value-chip" id="topnValue">15</span></label>
+      <input type="range" id="topnRange" min="5" max="30" step="5" value="15">
+      <div class="marks"><span>5</span><span>10</span><span>15</span><span>20</span><span>25</span><span>30</span></div>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn" id="resetBtn">Reset view</button>
+      <button type="button" class="btn ghost" id="downloadBtn">Download CSV</button>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card" style="border-top:3px solid #087e81">
+      <div class="kpi-label">REPORTED COMBUSTION EMISSIONS</div>
+      <div class="kpi-value" id="kpiEmissions" style="color:#087e81">&mdash;</div>
+      <div class="kpi-sub">Mt CO&#8322;e &middot; includes CH&#8324; / N&#8322;O as CO&#8322;e</div>
+    </div>
+    <div class="kpi-card" style="border-top:3px solid #183742">
+      <div class="kpi-label">YEAR-ON-YEAR CHANGE</div>
+      <div class="kpi-value" id="kpiYoy">&mdash;</div>
+      <div class="kpi-sub">Compared with the previous reporting year</div>
+    </div>
+    <div class="kpi-card" style="border-top:3px solid #ad6327">
+      <div class="kpi-label">REPORTING FACILITIES</div>
+      <div class="kpi-value" id="kpiFacilities" style="color:#ad6327">&mdash;</div>
+      <div class="kpi-sub">Unique GHGRP facility IDs</div>
+    </div>
+    <div class="kpi-card" style="border-top:3px solid #526972">
+      <div class="kpi-label">JURISDICTIONS COVERED</div>
+      <div class="kpi-value" id="kpiJurisdictions" style="color:#526972">&mdash;</div>
+      <div class="kpi-sub" id="kpiJurisdictionsSub">&nbsp;</div>
+    </div>
+  </div>
+
+  <div class="panels">
+    <section class="panel span-7">
+      <div class="panel-head"><h2>State emissions map</h2><span>Darker = higher reported emissions &middot; click to filter</span></div>
+      <div class="chart" id="mapChart"></div>
+      <div class="chart-caption" id="mapCaption"></div>
+    </section>
+    <section class="panel span-5">
+      <div class="panel-head"><h2>Facility ranking</h2><span>Click a bar to inspect its units</span></div>
+      <div class="chart" id="facilityChart"></div>
+      <div class="chart-caption" id="facilityCaption"></div>
+    </section>
+    <section class="panel span-5">
+      <div class="panel-head"><h2>Annual trend</h2><span>2011-2023 &middot; click a point to change year</span></div>
+      <div class="chart" id="trendChart"></div>
+      <div class="chart-caption" id="trendCaption"></div>
+    </section>
+    <section class="panel span-3">
+      <div class="panel-head"><h2>State &amp; territory ranking</h2><span>Click to filter</span></div>
+      <div class="chart" id="stateChart"></div>
+      <div class="chart-caption" id="stateCaption"></div>
+    </section>
+    <section class="panel span-4">
+      <div class="panel-head"><h2>Unit detail</h2><span>Drill-down target</span></div>
+      <div class="chart" id="unitChart"></div>
+      <div class="chart-caption" id="unitCaption"></div>
+    </section>
+    <section class="panel span-5">
+      <div class="panel-head"><h2>Current view insights</h2><span>Auto-generated from the active filters</span></div>
+      <div class="insight" id="insight"></div>
+    </section>
+    <section class="panel span-7">
+      <div class="panel-head"><h2>Facility detail table</h2><span>Click a column header to sort &middot; synced with filters</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th data-key="label">Facility (ID)</th>
+            <th data-key="state">State</th>
+            <th data-key="city">City</th>
+            <th data-key="em" class="num">Emissions (Mt CO&#8322;e)</th>
+            <th data-key="units" class="num">Units</th>
+            <th data-key="share" class="num">Share (%)</th>
+          </tr></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <footer class="footer">
+    Data source: local cleaned file <strong>ghgrp_unit_emissions.csv</strong>, derived from U.S. EPA Greenhouse Gas Reporting Program, UNIT_DATA, 2011-2023.<br>
+    Scope: non-biogenic CO&#8322; plus CH&#8324; and N&#8322;O already converted to CO&#8322;e by EPA. Rankings support review prioritisation only; they do not measure unit efficiency, total industry emissions, or causes of change.<br>
+    This page is fully self-contained: open <strong>index.html</strong> directly in a browser. No web server, Python installation, or internet connection is needed.
+  </footer>
+</div>
+
+<script src="supports/assets/plotly.min.js"></script>
+<script src="supports/data/dashboard_data.js"></script>
+<script>
+(function () {
+  "use strict";
+  var host = document.getElementById("app");
+  if (!window.Plotly || !window.CDS568_DATA) {
+    host.insertAdjacentHTML("afterbegin",
+      '<div class="error-banner">Required local assets were not found. Keep index.html together with the supports/ folder.</div>');
+    return;
+  }
+  var D = window.CDS568_DATA;
+  var DEFAULT_YEAR = 2023;
+  var allYears = D.years.map(String);
+  var stateIndex = {};
+  D.states.forEach(function (s, i) { stateIndex[s] = i; });
+
+  var view = { year: DEFAULT_YEAR, states: [], topn: 15, facility: null };
+  var tableSort = { key: "em", dir: "desc" };
+  var currentRows = [];
+
+  var PLOT_FONT = { family: "Segoe UI, Arial, sans-serif", size: 12, color: "#183742" };
+  var PLOT_CONFIG = { displaylogo: false, responsive: true, modeBarButtonsToRemove: ["lasso2d", "select2d"] };
+  var TEAL = "#087e81", OCHRE = "#ad6327", DARK = "#183742", GRAY = "#526972", RED = "#b23a48", GREEN = "#2f7a56";
+
+  function esc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  }
+  function num(value, digits) {
+    digits = digits == null ? 1 : digits;
+    return Number(value || 0).toLocaleString("en-US", {
+      minimumFractionDigits: digits, maximumFractionDigits: digits
+    });
+  }
+  function pct(value) { return (value >= 0 ? "+" : "") + num(value, 1) + "%"; }
+  function shortLabel(label) { return String(label).replace(/\s\(\d+\)$/, ""); }
+  function cityName(idx) { return idx >= 0 && D.cities[idx] ? D.cities[idx] : "n/a"; }
+  function debounce(fn, delay) {
+    var timer;
+    return function () { clearTimeout(timer); timer = setTimeout(fn, delay); };
+  }
+
+  function stateRows(year, selected) {
+    var sy = D.stateYear[String(year)] || {};
+    var codes = selected && selected.length ? selected : Object.keys(sy);
+    return codes.map(function (code) {
+      var v = sy[code];
+      return v ? { code: code, em: v[0], facilities: v[1], units: v[2] } : null;
+    }).filter(Boolean);
+  }
+  function facilityRows(year, selected) {
+    var rows = D.facilities[String(year)] || [];
+    if (!selected || !selected.length) return rows;
+    var wanted = {};
+    selected.forEach(function (s) { wanted[stateIndex[s]] = true; });
+    return rows.filter(function (r) { return wanted[r[1]]; });
+  }
+  function unitRowsFor(year, selected, facility) {
+    var out = [];
+    var store = D.units[String(year)] || {};
+    if (facility) {
+      var idx = D.labels.indexOf(facility);
+      (store[String(idx)] || []).forEach(function (u) {
+        out.push({ label: shortLabel(facility) + " - Unit " + D.unitNames[u[0]],
+                   type: D.unitTypes[u[1]] || "Not specified", em: u[2] });
+      });
+    } else {
+      facilityRows(year, selected).forEach(function (r) {
+        var list = store[String(r[0])];
+        if (!list) return;
+        list.forEach(function (u) {
+          out.push({ label: shortLabel(D.labels[r[0]]) + " - Unit " + D.unitNames[u[0]],
+                     type: D.unitTypes[u[1]] || "Not specified", em: u[2] });
+        });
+      });
+    }
+    out.sort(function (a, b) { return b.em - a.em; });
+    return out.slice(0, 10);
+  }
+
+  function draw(id, traces, layout, handler) {
+    var el = document.getElementById(id);
+    var first = !el.data;
+    Plotly.react(el, traces, layout, PLOT_CONFIG);
+    if (handler && (first || !el._cdsHandler)) {
+      if (el.removeAllListeners) el.removeAllListeners("plotly_click");
+      el.on("plotly_click", handler);
+      el._cdsHandler = true;
+    }
+  }
+  function baseLayout(height) {
+    return {
+      height: height,
+      paper_bgcolor: "#fff", plot_bgcolor: "#fff",
+      font: PLOT_FONT,
+      hoverlabel: { bgcolor: "#fff", font: { size: 12, family: PLOT_FONT.family } },
+      margin: { l: 8, r: 14, t: 8, b: 34 }
+    };
+  }
+
+  function render() {
+    var year = view.year;
+    var sy = stateRows(year, view.states);
+    var fy = facilityRows(year, view.states);
+    var total = sy.reduce(function (a, r) { return a + r.em; }, 0);
+    var national = (D.yearTotal[String(year)] || [0, 0])[0];
+    var share = national ? total / national * 100 : 0;
+    var prev = stateRows(year - 1, view.states);
+    var prevTotal = prev.reduce(function (a, r) { return a + r.em; }, 0);
+    var yoy = prevTotal ? (total / prevTotal - 1) * 100 : null;
+    var facilityIds = {};
+    fy.forEach(function (r) { facilityIds[r[0]] = 1; });
+    var facilityCount = Object.keys(facilityIds).length;
+    var topState = sy.slice().sort(function (a, b) { return b.em - a.em; })[0] || null;
+    var topFacilities = fy.slice().sort(function (a, b) { return b[3] - a[3]; }).slice(0, view.topn);
+
+    if (view.facility && ! facilityIds[D.labels.indexOf(view.facility)]) view.facility = null;
+
+    // KPI cards
+    document.getElementById("kpiEmissions").textContent = num(total, 1);
+    var yoyEl = document.getElementById("kpiYoy");
+    yoyEl.textContent = yoy === null ? "n/a" : pct(yoy);
+    yoyEl.style.color = yoy === null ? GRAY : (yoy > 0 ? RED : GREEN);
+    document.getElementById("kpiFacilities").textContent = num(facilityCount, 0);
+    document.getElementById("kpiJurisdictions").textContent = num(sy.length, 0);
+    document.getElementById("kpiJurisdictionsSub").textContent = topState
+      ? "Highest: " + topState.code + " - " + num(topState.em, 1) + " Mt" : "No data";
+
+    // State choropleth
+    var zmax = Math.max.apply(null, [1].concat(sy.map(function (r) { return r.em; })));
+    var mapLayout = baseLayout(350);
+    mapLayout.margin = { l: 0, r: 0, t: 0, b: 0 };
+    mapLayout.geo = { scope: "usa", bgcolor: "#f7fafa", lakecolor: "#f7fafa", showlakes: true };
+    mapLayout.showlegend = false;
+    draw("mapChart", [{
+      type: "choropleth",
+      locations: sy.map(function (r) { return r.code; }),
+      z: sy.map(function (r) { return r.em; }),
+      customdata: sy.map(function (r) { return r.facilities; }),
+      locationmode: "USA-states",
+      colorscale: [[0, "#EAF3F2"], [0.5, "#8CC5C3"], [1, "#0B5A63"]],
+      zmin: 0, zmax: zmax,
+      marker: { line: { color: "#fff", width: 0.7 } },
+      hovertemplate: "<b>%{location}</b><br>%{z:,.1f} Mt CO2e<br>%{customdata:,.0f} facilities<extra>Click to filter</extra>"
+    }], mapLayout, function (evt) {
+      var p = evt.points && evt.points[0];
+      if (p && p.location) toggleState(String(p.location));
+    });
+    document.getElementById("mapCaption").textContent = view.states.length
+      ? "Selected: " + view.states.join(", ") + " - click the same state again to clear it."
+      : "Click a shaded state to drill down. Territories without map shapes appear in the ranking chart.";
+
+    // Facility ranking
+    var facTrace = {
+      type: "bar", orientation: "h",
+      x: topFacilities.map(function (r) { return r[3]; }),
+      y: topFacilities.map(function (r) { return D.labels[r[0]]; }),
+      marker: { color: topFacilities.map(function (r) {
+        return D.labels[r[0]] === view.facility ? OCHRE : TEAL;
+      }) },
+      customdata: topFacilities.map(function (r) {
+        return [cityName(r[2]), r[4], total ? r[3] / total * 100 : 0];
+      }),
+      hovertemplate: "<b>%{y}</b><br>%{x:,.2f} Mt CO2e<br>City: %{customdata[0]}<br>Units: %{customdata[1]}<br>Share of scope: %{customdata[2]:.1f}%<extra>Click to inspect units</extra>"
+    };
+    var facLayout = baseLayout(350);
+    facLayout.margin = { l: 8, r: 14, t: 8, b: 42 };
+    facLayout.yaxis = { autorange: "reversed", automargin: true };
+    facLayout.xaxis = { title: "Mt CO2e", gridcolor: "#eef3f3" };
+    draw("facilityChart", [facTrace], facLayout, function (evt) {
+      var p = evt.points && evt.points[0];
+      if (p && p.y) {
+        var label = String(p.y);
+        view.facility = view.facility === label ? null : label;
+        render();
+      }
+    });
+    document.getElementById("facilityCaption").textContent = view.facility
+      ? "Drilled into: " + view.facility + " - click the same bar again to return to the scope view."
+      : "Showing the top " + topFacilities.length + " facilities in the current scope.";
+
+    // State ranking (all states, highlight the selected ones)
+    var rankedStates = stateRows(year, []).sort(function (a, b) { return b.em - a.em; }).slice(0, 15);
+    var stLayout = baseLayout(350);
+    stLayout.margin = { l: 2, r: 10, t: 8, b: 42 };
+    stLayout.yaxis = { autorange: "reversed", automargin: true };
+    stLayout.xaxis = { title: "Mt CO2e", gridcolor: "#eef3f3" };
+    draw("stateChart", [{
+      type: "bar", orientation: "h",
+      x: rankedStates.map(function (r) { return r.em; }),
+      y: rankedStates.map(function (r) { return r.code; }),
+      marker: { color: rankedStates.map(function (r) {
+        return view.states.indexOf(r.code) >= 0 ? OCHRE : TEAL;
+      }) },
+      customdata: rankedStates.map(function (r) { return r.facilities; }),
+      hovertemplate: "<b>%{y}</b><br>%{x:,.1f} Mt CO2e<br>%{customdata:,.0f} facilities<extra>Click to filter</extra>"
+    }], stLayout, function (evt) {
+      var p = evt.points && evt.points[0];
+      if (p && p.y) toggleState(String(p.y));
+    });
+    document.getElementById("stateCaption").textContent = "Top 15 of " + D.states.length + " jurisdictions.";
+
+    // Annual trend
+    var nationalRows = allYears.map(function (y) { return (D.yearTotal[y] || [0, 0])[0]; });
+    var scopedRows = allYears.map(function (y) {
+      return stateRows(Number(y), view.states).reduce(function (a, r) { return a + r.em; }, 0);
+    });
+    var trLayout = baseLayout(350);
+    trLayout.margin = { l: 68, r: 14, t: 14, b: 42 };
+    trLayout.xaxis = { dtick: 1, title: "Reporting year", gridcolor: "#eef3f3" };
+    trLayout.yaxis = {
+      title: "Mt CO2e", rangemode: "tozero", gridcolor: "#eef3f3",
+      automargin: true, tickformat: ",.0f"
+    };
+    trLayout.legend = { orientation: "h", y: 1.16, x: 0, font: { size: 10 } };
+    trLayout.shapes = [{
+      type: "line", x0: year, x1: year, yref: "paper", y0: 0, y1: 1,
+      line: { dash: "dash", color: OCHRE, width: 1 }
+    }];
+    draw("trendChart", [
+      { type: "scatter", mode: "lines", x: allYears, y: nationalRows, name: "National total",
+        line: { color: "#a9b9bc", width: 2, dash: "dot" },
+        hovertemplate: "National %{x}<br>%{y:,.1f} Mt CO2e<extra></extra>" },
+      { type: "scatter", mode: "lines+markers", x: allYears, y: scopedRows,
+        name: view.states.length ? "Current scope" : "Selected view",
+        line: { color: TEAL, width: 3 }, marker: { size: 6, color: TEAL },
+        hovertemplate: "%{x}<br>%{y:,.1f} Mt CO2e<extra>Click to change year</extra>" }
+    ], trLayout, function (evt) {
+      var p = evt.points && evt.points[0];
+      if (p && p.x !== undefined) {
+        var y = parseInt(p.x, 10);
+        if (!isNaN(y) && allYears.indexOf(String(y)) >= 0) {
+          view.year = y;
+          document.getElementById("yearRange").value = y;
+          document.getElementById("yearValue").textContent = y;
+          render();
+        }
+      }
+    });
+    document.getElementById("trendCaption").textContent = "Dotted line: national total. Solid line: current scope. Both share the same Mt CO2e scale, so a small selection can sit close to zero.";
+
+    // Unit detail
+    var units = unitRowsFor(year, view.states, view.facility);
+    var uLayout = baseLayout(350);
+    uLayout.margin = { l: 8, r: 14, t: 8, b: 42 };
+    uLayout.yaxis = { autorange: "reversed", automargin: true };
+    uLayout.xaxis = { title: "Mt CO2e", gridcolor: "#eef3f3" };
+    uLayout.annotations = units.length ? [] : [{ text: "No unit detail available for this selection.",
+      xref: "paper", yref: "paper", x: 0.5, y: 0.5, showarrow: false,
+      font: { size: 12, color: GRAY } }];
+    draw("unitChart", [{
+      type: "bar", orientation: "h",
+      x: units.map(function (r) { return r.em; }),
+      y: units.map(function (r) { return r.label; }),
+      marker: { color: view.facility ? OCHRE : TEAL },
+      customdata: units.map(function (r) { return r.type; }),
+      hovertemplate: "<b>%{y}</b><br>%{x:,.2f} Mt CO2e<br>Type: %{customdata}<extra></extra>"
+    }], uLayout);
+    document.getElementById("unitCaption").textContent = view.facility
+      ? "Drilled into " + view.facility + " | " + year + "."
+      : "No facility selected: top 10 units in the current scope.";
+
+    // Table data
+    currentRows = topFacilities.map(function (r, i) {
+      return {
+        label: D.labels[r[0]], state: D.states[r[1]], city: cityName(r[2]),
+        em: r[3], units: r[4], share: total ? r[3] / total * 100 : 0,
+        rank: i + 1
+      };
+    });
+    renderTable();
+
+    // Insights
+    var scopeName = view.states.length
+      ? view.states.length + " state/territor" + (view.states.length === 1 ? "y" : "ies") + " (" + view.states.join(", ") + ")"
+      : "national view";
+    var lines = [];
+    lines.push("<h3>" + year + " | " + esc(scopeName) + "</h3>");
+    lines.push("<ul>");
+    lines.push("<li>Reported combustion emissions: <b>" + num(total, 1) +
+      " Mt CO2e</b>, " + num(share, 1) + "% of the national total" +
+      (yoy === null ? "; no data for the previous year." : "; " + pct(yoy) + " versus " + (year - 1) + ".") + "</li>");
+    if (topState) {
+      lines.push("<li>Highest-emitting jurisdiction: <b>" + esc(topState.code) + "</b> (" +
+        num(topState.em, 1) + " Mt); " + num(facilityCount, 0) + " facilities reporting.</li>");
+    }
+    if (currentRows.length) {
+      var lead = currentRows[0];
+      lines.push("<li>Leading facility: <b>" + esc(lead.label) + "</b>, " +
+        num(lead.em, 2) + " Mt (" + num(lead.share, 1) + "% of the current scope).</li>");
+    }
+    if (view.facility && units.length) {
+      lines.push("<li>Within this facility, <b>" + esc(units[0].label) + "</b> is the largest source at " +
+        num(units[0].em, 2) + " Mt; review its combustion records first.</li>");
+    }
+    lines.push("</ul>");
+    lines.push("<blockquote><b>Scope and limits.</b> Only reported combustion emissions from EPA unit categories C, D and AA are included (non-biogenic CO2 plus CH4/N2O already converted to CO2e), 2011-2023. Rankings set review priority; on their own they cannot prove unit efficiency, total industry emissions, or the cause of any change.</blockquote>");
+    document.getElementById("insight").innerHTML = lines.join("");
+  }
+
+  function renderTable() {
+    var rows = currentRows.slice();
+    var key = tableSort.key, dir = tableSort.dir === "asc" ? 1 : -1;
+    rows.sort(function (a, b) {
+      var av = a[key], bv = b[key];
+      if (typeof av === "string") return av.localeCompare(bv) * dir;
+      return (av - bv) * dir;
+    });
+    var body = document.getElementById("tableBody");
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="6" class="empty">No facilities match the current selection.</td></tr>';
+      return;
+    }
+    body.innerHTML = rows.map(function (r) {
+      return "<tr>" +
+        '<td class="facility" title="' + esc(r.label) + '">' + esc(r.label) + "</td>" +
+        "<td>" + esc(r.state) + "</td>" +
+        "<td>" + esc(r.city) + "</td>" +
+        '<td class="num">' + num(r.em, 2) + "</td>" +
+        '<td class="num">' + r.units + "</td>" +
+        '<td class="num">' + num(r.share, 1) + "</td>" +
+        "</tr>";
+    }).join("");
+  }
+
+  function toggleState(code) {
+    if (stateIndex[code] === undefined) return;
+    var i = view.states.indexOf(code);
+    if (i >= 0) view.states.splice(i, 1); else view.states.push(code);
+    view.states.sort(function (a, b) { return stateIndex[a] - stateIndex[b]; });
+    syncStateControl();
+    render();
+  }
+  function syncStateControl() {
+    var label = document.getElementById("stateLabel");
+    label.textContent = view.states.length
+      ? view.states.length + " selected: " + view.states.join(", ")
+      : "All states and territories";
+    Array.prototype.forEach.call(document.querySelectorAll("#stateOptions input"), function (cb) {
+      cb.checked = view.states.indexOf(cb.value) >= 0;
+    });
+  }
+
+  // ---------- control wiring ----------
+  document.getElementById("yearMarks").innerHTML = allYears.map(function (y) {
+    return "<span>" + y.slice(2) + "</span>";
+  }).join("");
+  document.getElementById("stateOptions").innerHTML = D.states.map(function (s) {
+    return '<label><input type="checkbox" value="' + esc(s) + '"> ' + esc(s) + "</label>";
+  }).join("");
+
+  document.getElementById("yearRange").addEventListener("input", function () {
+    view.year = Number(this.value);
+    document.getElementById("yearValue").textContent = view.year;
+    render();
+  });
+  document.getElementById("topnRange").addEventListener("input", function () {
+    view.topn = Number(this.value);
+    document.getElementById("topnValue").textContent = view.topn;
+    render();
+  });
+  document.getElementById("stateOptions").addEventListener("change", function (evt) {
+    if (!evt.target.matches("input[type=checkbox]")) return;
+    var code = evt.target.value;
+    var i = view.states.indexOf(code);
+    if (evt.target.checked && i < 0) view.states.push(code);
+    if (!evt.target.checked && i >= 0) view.states.splice(i, 1);
+    view.states.sort(function (a, b) { return stateIndex[a] - stateIndex[b]; });
+    syncStateControl();
+    render();
+  });
+  var trigger = document.getElementById("stateTrigger");
+  var menu = document.getElementById("stateMenu");
+  trigger.addEventListener("click", function () {
+    menu.hidden = !menu.hidden;
+    trigger.setAttribute("aria-expanded", String(!menu.hidden));
+  });
+  document.addEventListener("click", function (evt) {
+    if (!menu.hidden && !evt.target.closest(".control-state")) {
+      menu.hidden = true;
+      trigger.setAttribute("aria-expanded", "false");
+    }
+  });
+  document.getElementById("selectAll").addEventListener("click", function () {
+    view.states = D.states.slice(); syncStateControl(); render();
+  });
+  document.getElementById("clearStates").addEventListener("click", function () {
+    view.states = []; syncStateControl(); render();
+  });
+  document.getElementById("resetBtn").addEventListener("click", function () {
+    view.year = DEFAULT_YEAR; view.states = []; view.topn = 15; view.facility = null;
+    document.getElementById("yearRange").value = DEFAULT_YEAR;
+    document.getElementById("yearValue").textContent = DEFAULT_YEAR;
+    document.getElementById("topnRange").value = 15;
+    document.getElementById("topnValue").textContent = 15;
+    syncStateControl(); render();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("th[data-key]"), function (th) {
+    th.addEventListener("click", function () {
+      var key = th.getAttribute("data-key");
+      if (tableSort.key === key) tableSort.dir = tableSort.dir === "asc" ? "desc" : "asc";
+      else tableSort = { key: key, dir: key === "label" || key === "state" || key === "city" ? "asc" : "desc" };
+      renderTable();
+    });
+  });
+  document.getElementById("downloadBtn").addEventListener("click", function () {
+    if (!currentRows.length) return;
+    function cell(v) {
+      var s = String(v == null ? "" : v);
+      return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    }
+    var lines = [["Facility (ID)", "State", "City", "Emissions (Mt CO2e)", "Units", "Share (%)"].join(",")];
+    currentRows.forEach(function (r) {
+      lines.push([cell(r.label), cell(r.state), cell(r.city),
+        r.em.toFixed(2), r.units, r.share.toFixed(1)].join(","));
+    });
+    var blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    var link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "cds568_current_view_" + view.year + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
+  });
+
+  window.addEventListener("resize", debounce(function () {
+    ["mapChart", "facilityChart", "trendChart", "stateChart", "unitChart"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && el.data) Plotly.Plots.resize(el);
+    });
+  }, 150));
+
+  syncStateControl();
+  render();
+})();
+</script>
+</body>
+</html>
